@@ -79,22 +79,29 @@ async function deliver(env, item) {
       <h1>Until now.</h1><p>Someone left this message for you.</p>
       <div style="margin:30px 0;padding:30px;background:#f5f5f5;white-space:pre-wrap">${escapeHtml(item.message)}</div>
       <p style="color:#888">Delivered by UNTIL.</p>${attachments}</div>`;
-    const response = await fetch("https://api.resend.com/emails", {
+    const response = await fetch(env.GMAIL_SCRIPT_URL, {
       method: "POST",
-      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: env.RESEND_FROM_EMAIL || "UNTIL <onboarding@resend.dev>",
+        secret: env.GMAIL_SCRIPT_SECRET,
+        messageId: item.id,
         to: item.recipient_email,
         subject: "A message from UNTIL",
         html
       })
     });
-    if (!response.ok) throw new Error(`Resend HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`);
+    if (!response.ok) {
+      throw new Error(`Gmail service HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`);
+    }
+    const result = await response.json();
+    if (result.success !== true) {
+      throw new Error(`Gmail service rejected delivery: ${String(result.error || "unknown error")}`);
+    }
     sent = true;
     if (!(await markStatus(env, item.id, "sending", "delivered"))) {
-      throw new Error("Sent email but could not confirm delivery status");
+      throw new Error("Email sent but could not confirm delivery status");
     }
-    console.log("Delivered message", item.id);
+    console.log("Delivered message through Gmail", item.id);
   } catch (error) {
     console.error("Delivery error for", item.id, String(error));
     // Retry only if we KNOW sending failed. Once accepted by Resend,
@@ -117,8 +124,8 @@ export default {
   },
   async scheduled(event, env, ctx) {
     ctx.waitUntil((async () => {
-      if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY || !env.RESEND_API_KEY) {
-        console.error("Missing required delivery environment variables");
+      if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY || !env.GMAIL_SCRIPT_URL || !env.GMAIL_SCRIPT_SECRET) {
+        console.error("Missing required delivery environment variables (Supabase or Gmail service)");
         return;
       }
       try {
