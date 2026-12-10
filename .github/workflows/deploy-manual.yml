@@ -24,10 +24,13 @@ jobs:
         uses: actions/checkout@v4
       - name: Deploy worker
         uses: cloudflare/wrangler-action@v4
+        env:
+          GMAIL_SCRIPT_URL: ${{ secrets.GMAIL_SCRIPT_URL }}
+          GMAIL_SCRIPT_SECRET: ${{ secrets.GMAIL_SCRIPT_SECRET }}
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy
           secrets: |
-            GMAIL_SCRIPT_URL=${{ secrets.GMAIL_SCRIPT_URL }}
-            GMAIL_SCRIPT_SECRET=${{ secrets.GMAIL_SCRIPT_SECRET }}
+            GMAIL_SCRIPT_URL
+            GMAIL_SCRIPT_SECRET
